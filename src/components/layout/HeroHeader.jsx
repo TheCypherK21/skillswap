@@ -13,7 +13,7 @@ export function HeroHeader() {
               <span className="rounded-full bg-brand-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-700">Campus edition</span>
             </div>
             <p className="mt-0.5 text-sm font-medium text-slate-500">Teach one hour. Learn one hour.</p>
-            <p className="mt-1 text-[11px] font-semibold text-slate-400">Roll No: <span className="text-slate-600">REPLACE_WITH_YOUR_ROLL_NUMBER</span></p>
+            <p className="mt-1 text-[11px] font-semibold text-slate-400">Roll No: <span className="text-slate-600">2601070062</span></p>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
