@@ -1,0 +1,29 @@
+import { useMemo, useState } from "react";
+import { CalendarDays, Clock3, Star, XCircle, BookOpen } from "lucide-react";
+import { useApp } from "../context/AppContext";
+import { Card } from "../components/common/Card";
+import { EmptyState } from "../components/common/EmptyState";
+import { Modal } from "../components/common/Modal";
+import { formatDateTime } from "../utils/dateUtils";
+
+export function MySessions({ notify, navigate }) {
+  const { activeMember, bookings, offers, members, cancelBooking, rateSession } = useApp();
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [ratingTarget, setRatingTarget] = useState(null);
+  const [rating, setRating] = useState(5);
+  const sessions = useMemo(()=>bookings.filter(b=>b.learnerId===activeMember.id).sort((a,b)=>new Date(a.startTime)-new Date(b.startTime)),[bookings,activeMember.id]);
+  const mentorName = (id)=>members.find(m=>m.id===id)?.name || "Community member";
+  const skillName = (id)=>offers.find(o=>o.id===id)?.title || "Skill session";
+  const refundPreview = (booking) => new Date(booking.startTime).getTime()-Date.now() >= 2*60*60*1000 ? booking.creditCost : Math.floor(booking.creditCost*0.5);
+  const confirmCancel = () => { const result=cancelBooking(cancelTarget.id); if(!result?.ok){notify(result?.error||"Could not cancel session.","error");} else {notify(result.message);} setCancelTarget(null); };
+  const submitRating = () => { const result=rateSession(ratingTarget.id,rating); if(!result?.ok) notify(result?.error||"Could not submit rating.","error"); else notify(result.message||"Rating submitted."); setRatingTarget(null); };
+  const statusClass = {Booked:"bg-blue-50 text-blue-700",Completed:"bg-emerald-50 text-emerald-700",Cancelled:"bg-slate-100 text-slate-500"};
+  return <div className="space-y-4">
+    <div className="flex items-center justify-between gap-3"><div><h3 className="font-display font-extrabold text-slate-900">Learning sessions</h3><p className="mt-1 text-sm text-slate-500">Bookings made by {activeMember.name}.</p></div><span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">{sessions.length} total</span></div>
+    {sessions.length ? sessions.map(booking=><Card key={booking.id} className="p-4 sm:p-5"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-display font-extrabold text-slate-900">{skillName(booking.offerId)}</h4><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusClass[booking.status]||"bg-slate-100"}`}>{booking.status}</span></div><p className="mt-1 text-sm text-slate-500">Mentor: {mentorName(booking.mentorId)}</p><p className="mt-2 break-all font-mono text-[11px] text-slate-400">{booking.id}</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-500"><span className="flex items-center gap-1"><CalendarDays size={14}/>{formatDateTime(booking.startTime)}</span><span className="flex items-center gap-1"><Clock3 size={14}/>{booking.duration} min</span><span className="flex items-center gap-1"><BookOpen size={14}/>{booking.creditCost} credits</span></div></div>
+      <div className="flex shrink-0 flex-wrap gap-2">{booking.status==="Booked"&&<button className="btn-secondary text-xs" onClick={()=>setCancelTarget(booking)}><XCircle size={14}/> Cancel session</button>}{booking.status==="Completed"&&!booking.rating&&<button className="btn-primary text-xs" onClick={()=>{setRating(5);setRatingTarget(booking);}}><Star size={14}/> Rate session</button>}{booking.status==="Completed"&&booking.rating&&<span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700"><Star size={13} className="fill-amber-400"/>{booking.rating}/5 rated</span>}</div>
+    </div></Card>) : <Card><EmptyState title="Your schedule is clear" description="Book a skill session in the marketplace and it will appear here." action={<button className="btn-primary" onClick={()=>navigate("marketplace")}>Explore marketplace</button>}/></Card>}
+    <Modal open={!!cancelTarget} title="Confirm session cancellation" onClose={()=>setCancelTarget(null)}>{cancelTarget&&<div className="space-y-4"><p className="text-sm text-slate-600">Cancel <strong>{skillName(cancelTarget.offerId)}</strong> with {mentorName(cancelTarget.mentorId)}?</p><div className="rounded-xl bg-amber-50 p-4"><p className="text-sm font-bold text-amber-900">Estimated refund: {refundPreview(cancelTarget)} of {cancelTarget.creditCost} credits</p><p className="mt-1 text-xs text-amber-800">{new Date(cancelTarget.startTime).getTime()-Date.now()>=2*60*60*1000?"At least 2 hours remain, so the full amount is refundable.":"Less than 2 hours remain, so 50% of the credit cost is refunded (rounded down)."}</p></div><div className="flex gap-2"><button className="btn-secondary flex-1" onClick={()=>setCancelTarget(null)}>Keep session</button><button className="btn-primary flex-1 bg-rose-600 hover:bg-rose-700" onClick={confirmCancel}>Confirm cancel</button></div></div>}</Modal>
+    <Modal open={!!ratingTarget} title="Rate completed session" onClose={()=>setRatingTarget(null)}>{ratingTarget&&<div className="space-y-4"><p className="text-sm text-slate-600">How was <strong>{skillName(ratingTarget.offerId)}</strong> with {mentorName(ratingTarget.mentorId)}?</p><div className="flex justify-center gap-2">{[1,2,3,4,5].map(n=><button key={n} aria-label={`${n} stars`} onClick={()=>setRating(n)} className={`rounded-xl p-2 ${rating>=n?"text-amber-500":"text-slate-300"}`}><Star size={28} className={rating>=n?"fill-current":""}/></button>)}</div><p className="text-center text-sm font-semibold text-slate-700">{rating} out of 5</p><button className="btn-primary w-full" onClick={submitRating}>Submit rating</button></div>}</Modal>
+  </div>;
+}
